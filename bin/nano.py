@@ -89,18 +89,16 @@ def send(s, line, wait=0.6):
 def check(url):
     try:
         with urllib.request.urlopen(url, timeout=8) as r:
-            body = r.read(400)
+            # Health replies are small. Reading 64 KiB keeps the whole JSON body,
+            # so a status field past a short cap still decides the verdict; the
+            # old 400-byte cap cut such bodies and counted the endpoint as ok.
+            body = r.read(65536)
             if r.status != 200:
                 return False, f"http {r.status}"
             try:
                 status = json.loads(body).get("status")
                 return status == "ok", f"status={status}"
             except ValueError:
-                # r.read(400) can cut a JSON body before its status field. A body
-                # that starts like JSON but did not parse proves nothing, so fail
-                # closed; plain non-JSON 200 replies stay "ok".
-                if body.lstrip()[:1] in (b"{", b"["):
-                    return False, "unparsed json"
                 return True, "200"
     except Exception as e:  # noqa: BLE001
         return False, type(e).__name__

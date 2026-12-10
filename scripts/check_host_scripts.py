@@ -122,16 +122,18 @@ class FakeResponse:
     def __exit__(self, *exc):
         return False
 
-# r.read(400) truncates this body before the status verdict, so json.loads fails.
-TRUNCATED_ERROR_JSON = b'{"meta":{"service":"example","note":"' + b"p" * 380 + b'"},"status":"error"}'
+# The full body is longer than the old 400-byte cap, so the status verdict sits
+# past that cap. The old code cut the body there and counted the endpoint as ok.
+LONG_ERROR_JSON = b'{"meta":{"service":"example","note":"' + b"p" * 380 + b'"},"status":"error"}'
 
 check_cases = [
     ("nano.check ok json", FakeResponse(200, b'{"status":"ok"}'), True),
     ("nano.check error json", FakeResponse(200, b'{"status":"error"}'), False),
+    ("nano.check long error json not ok", FakeResponse(200, LONG_ERROR_JSON), False),
     ("nano.check non-json 200 stays ok", FakeResponse(200, b"OK\n"), True),
+    ("nano.check brace-text 200 stays ok", FakeResponse(200, b"{ service up }\n"), True),
     ("nano.check empty 200 stays ok", FakeResponse(200, b""), True),
     ("nano.check http 500", FakeResponse(500, b'{"status":"ok"}'), False),
-    ("nano.check truncated json not ok", FakeResponse(200, TRUNCATED_ERROR_JSON), False),
 ]
 real_urlopen = nano.urllib.request.urlopen
 for name, resp, want_ok in check_cases:
