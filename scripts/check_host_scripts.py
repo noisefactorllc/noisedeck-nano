@@ -112,9 +112,14 @@ class FakeResponse:
     def __init__(self, status, body):
         self.status = status
         self._body = body
+        self._pos = 0
 
     def read(self, n=-1):
-        return self._body[:n] if n and n > 0 else self._body
+        if n is None or n < 0:
+            chunk, self._pos = self._body[self._pos:], len(self._body)
+        else:
+            chunk, self._pos = self._body[self._pos:self._pos + n], min(self._pos + n, len(self._body))
+        return chunk
 
     def __enter__(self):
         return self
@@ -124,12 +129,16 @@ class FakeResponse:
 
 LONG_ERROR_JSON = b'{"meta":{"service":"example","note":"' + b"p" * 380 + b'"},"status":"error"}'
 VERY_LONG_ERROR_JSON = b'{"note":"' + b"p" * 70000 + b'","status":"error"}'
+OVERSIZED_OK_JSON = b'{"status":"ok","pad":"' + b"p" * 70000 + b'"}'
+EXACT_CAP_TEXT = b"x" * 65536
 
 check_cases = [
     ("nano.check ok json", FakeResponse(200, b'{"status":"ok"}'), True),
     ("nano.check error json", FakeResponse(200, b'{"status":"error"}'), False),
     ("nano.check long error json not ok", FakeResponse(200, LONG_ERROR_JSON), False),
     ("nano.check very long error json not ok", FakeResponse(200, VERY_LONG_ERROR_JSON), False),
+    ("nano.check oversized reply not ok", FakeResponse(200, OVERSIZED_OK_JSON), False),
+    ("nano.check reply at the cap stays ok", FakeResponse(200, EXACT_CAP_TEXT), True),
     ("nano.check non-json 200 stays ok", FakeResponse(200, b"OK\n"), True),
     ("nano.check brace-text 200 stays ok", FakeResponse(200, b"{ service up }\n"), True),
     ("nano.check empty 200 stays ok", FakeResponse(200, b""), True),

@@ -56,6 +56,8 @@ DEFAULT_FLEET = [
     "https://forum.noisefactor.io/up",
 ]
 
+MAX_HEALTH_REPLY = 65536
+
 
 def find_port(explicit):
     if explicit:
@@ -89,7 +91,9 @@ def send(s, line, wait=0.6):
 def check(url):
     try:
         with urllib.request.urlopen(url, timeout=8) as r:
-            body = r.read()
+            body = r.read(MAX_HEALTH_REPLY)
+            if r.read(1):
+                return False, "oversized reply"
             if r.status != 200:
                 return False, f"http {r.status}"
             try:
