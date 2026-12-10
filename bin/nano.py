@@ -96,6 +96,11 @@ def check(url):
                 status = json.loads(body).get("status")
                 return status == "ok", f"status={status}"
             except ValueError:
+                # r.read(400) can cut a JSON body before its status field. A body
+                # that starts like JSON but did not parse proves nothing, so fail
+                # closed; plain non-JSON 200 replies stay "ok".
+                if body.lstrip()[:1] in (b"{", b"["):
+                    return False, "unparsed json"
                 return True, "200"
     except Exception as e:  # noqa: BLE001
         return False, type(e).__name__

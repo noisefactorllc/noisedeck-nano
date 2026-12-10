@@ -107,6 +107,41 @@ finally:
 globmod.glob = real_glob
 check("nano.find_port explicit --port passthrough", nano.find_port("/dev/ttyUSB7") == "/dev/ttyUSB7")
 
+# --- bin/nano.py check(): fleet endpoint verdicts (urlopen always mocked) --------
+class FakeResponse:
+    def __init__(self, status, body):
+        self.status = status
+        self._body = body
+
+    def read(self, n=-1):
+        return self._body[:n] if n and n > 0 else self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+# r.read(400) truncates this body before the status verdict, so json.loads fails.
+TRUNCATED_ERROR_JSON = b'{"meta":{"service":"example","note":"' + b"p" * 380 + b'"},"status":"error"}'
+
+check_cases = [
+    ("nano.check ok json", FakeResponse(200, b'{"status":"ok"}'), True),
+    ("nano.check error json", FakeResponse(200, b'{"status":"error"}'), False),
+    ("nano.check non-json 200 stays ok", FakeResponse(200, b"OK\n"), True),
+    ("nano.check empty 200 stays ok", FakeResponse(200, b""), True),
+    ("nano.check http 500", FakeResponse(500, b'{"status":"ok"}'), False),
+    ("nano.check truncated json not ok", FakeResponse(200, TRUNCATED_ERROR_JSON), False),
+]
+real_urlopen = nano.urllib.request.urlopen
+for name, resp, want_ok in check_cases:
+    nano.urllib.request.urlopen = lambda url, timeout=None, _resp=resp: _resp
+    try:
+        got_ok, why = nano.check("https://example.invalid/up")
+        check(name, got_ok == want_ok, f"got {got_ok} ({why})")
+    finally:
+        nano.urllib.request.urlopen = real_urlopen
+
 # --- bin/flash.sh: port-selection expression, executed in a fake dev dir ---------
 flash = (ROOT / "bin" / "flash.sh").read_text()
 
