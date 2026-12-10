@@ -122,14 +122,14 @@ class FakeResponse:
     def __exit__(self, *exc):
         return False
 
-# The full body is longer than the old 400-byte cap, so the status verdict sits
-# past that cap. The old code cut the body there and counted the endpoint as ok.
 LONG_ERROR_JSON = b'{"meta":{"service":"example","note":"' + b"p" * 380 + b'"},"status":"error"}'
+VERY_LONG_ERROR_JSON = b'{"note":"' + b"p" * 70000 + b'","status":"error"}'
 
 check_cases = [
     ("nano.check ok json", FakeResponse(200, b'{"status":"ok"}'), True),
     ("nano.check error json", FakeResponse(200, b'{"status":"error"}'), False),
     ("nano.check long error json not ok", FakeResponse(200, LONG_ERROR_JSON), False),
+    ("nano.check very long error json not ok", FakeResponse(200, VERY_LONG_ERROR_JSON), False),
     ("nano.check non-json 200 stays ok", FakeResponse(200, b"OK\n"), True),
     ("nano.check brace-text 200 stays ok", FakeResponse(200, b"{ service up }\n"), True),
     ("nano.check empty 200 stays ok", FakeResponse(200, b""), True),

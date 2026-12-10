@@ -89,10 +89,7 @@ def send(s, line, wait=0.6):
 def check(url):
     try:
         with urllib.request.urlopen(url, timeout=8) as r:
-            # Health replies are small. Reading 64 KiB keeps the whole JSON body,
-            # so a status field past a short cap still decides the verdict; the
-            # old 400-byte cap cut such bodies and counted the endpoint as ok.
-            body = r.read(65536)
+            body = r.read()
             if r.status != 200:
                 return False, f"http {r.status}"
             try:
